@@ -1,18 +1,17 @@
 # Roadmap
 
-Current stable release: **1.0.0** (2026-10-22). The post-1.0 milestones below are proposals, ordered by user value and dependencies. Version targets and scope can change with feedback; no delivery dates are promised. A proposal is not an implemented feature.
+Current stable release: **1.1.0** (2026-11-29). Proposed milestones are ordered by user value and dependencies. Version targets and scope can change with feedback.
 
 ## Post-1.0 priorities
 
 | Target | Focus | User benefit |
 | --- | --- | --- |
-| 1.0.x | Reliability and accessibility maintenance | Keep everyday playback, backups and keyboard/screen-reader use dependable. |
-| Proposed 1.1 | Personal mixer controls | Place layers left/right and choose a sleep duration/fade that fits the session. |
+| Ongoing | Reliability and accessibility maintenance | Keep everyday playback, backups and keyboard/screen-reader use dependable. |
 | Proposed 1.2 | Optional sound packs and offline downloads | Add more ambience without requiring everyone to download every new recording. |
-| Proposed 1.3 | Mix organization and recovery | Find favourites, export selected mixes and recover more of the personal library. |
+| Proposed 1.3 | Mix organization and recovery | Export selected mixes and recover more of the personal library. |
 | Later research | Missing-media recovery, optional sync, radio and audio rendering | Explore larger additions after the local workflows and data model are ready. |
 
-### 1.0.x — Maintenance
+### Ongoing maintenance
 
 - [ ] Follow up on Narrator/Firefox announcement quirks: “padding” beneath the logo and reconfirmation of the Play/Mute semantic cleanup.
 - [ ] Broaden desktop/mobile screen-reader coverage while preserving the confirmed Tab, Space, Escape and slider behaviour.
@@ -21,17 +20,12 @@ Current stable release: **1.0.0** (2026-10-22). The post-1.0 milestones below ar
 - [ ] Extend focused regression coverage for collection ZIP selection/deduplication, failed writes, library limits and concurrent-tab changes, plus the recent keyboard/accessibility fixes.
 - [ ] Keep Node/CI tooling and the Nginx/Alpine image current with relevant security updates.
 
-Compatible fixes ship as 1.0.x patches. New controls and capabilities belong in minor releases; maintenance does not require waiting for the next feature milestone. The [validation record](testing.md) distinguishes user confirmations, automated checks and still-open device cases.
+Compatible fixes ship as patches. New controls and capabilities belong in minor releases. The [validation record](testing.md) distinguishes user confirmations, automated checks and open device cases.
 
-### Proposed 1.1 — Personal mixer controls
+### Mixer follow-up
 
-- [x] On `dev`, add a stereo pan control per ordinary sound layer and a centre reset. Preserve separate left/right binaural tones.
-- [x] On `dev`, offer custom sleep durations and adjustable fades alongside the existing quick presets.
 - [ ] Consider temporary per-layer mute and solo controls for balancing a mix without removing its selected layers; define how these temporary actions interact with saving and sharing.
-- [x] On `dev`, carry stereo and timer settings through saved mixes and version 2 exports, with version 1 import compatibility.
-- [ ] Keep new controls reachable by keyboard and screen reader and usable on narrow mobile screens.
-
-The stereo and timer changes are ready for review together. Verify keyboard, screen reader and physical mobile behaviour before release.
+- [ ] Extend screen reader and physical mobile coverage of stereo and timer controls.
 
 ### Proposed 1.2 — Optional sound packs and offline downloads
 
@@ -45,9 +39,7 @@ Selective offline caching needs a different readiness model from today's all-lib
 
 ### Proposed 1.3 — Mix organization and recovery
 
-- [x] On `dev`, add saved mix search, favourites and a favourites filter.
 - [ ] Consider sorting, tags or collections as saved libraries grow.
-- [x] On `dev`, allow uploaded recordings to be renamed while preserving their IDs and saved mix references.
 - [ ] Offer one ZIP for a selected subset of mixes, with a preview of the referenced recordings and stations.
 - [ ] Design an optional full-library backup that also includes unused uploaded recordings, unused station entries and the current unsaved mix. Keep its scope distinct from today's saved-mix backup.
 - [ ] Make repeated mix imports easier to manage through explicit keep/skip/rename choices in the preview; never silently replace a named mix.
@@ -75,6 +67,12 @@ These are candidates to explore, not assigned release commitments:
 - Select the next concrete feature from feedback before implementation; the milestone table is a proposed sequence, not approval to implement every idea at once.
 
 ## Delivered milestones
+
+### 1.1.0 — Mixer controls and saved mix organization (2026-11-29)
+
+- [x] Add stereo placement for ordinary layers and custom sleep timers and fades. Carry the settings through saved mixes and version 2 exports with version 1 import compatibility.
+- [x] Rename uploaded recordings while preserving their IDs. Add saved mix search, favourites and favourite marks in collection ZIPs.
+- [x] Update Node and container security maintenance. See the [1.1.0 release notes](releases/1.1.0.md).
 
 ### 0.1 — Working foundation
 

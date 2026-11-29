@@ -43,9 +43,9 @@
 
 Development happens on [`dev`](https://github.com/Vibeshibe/openambience/tree/dev). Releases follow [semantic versioning](docs/versioning.md); see the [changelog](CHANGELOG.md).
 
-**1.0.0 is the first stable release.** The 1.x line preserves the documented version 1 mix links/archives and stable sound IDs. Upgrading from 0.9.x keeps saved mixes and recordings without a new storage migration. See the [release notes](docs/releases/1.0.0.md) and [compatibility contract](docs/versioning.md#stable-1x-compatibility-contract).
+**1.1.0** adds stereo placement, custom sleep timers and fades, recording renaming, and saved mix search and favourites. The 1.x line preserves documented version 1 mix links, ZIPs and stable sound IDs. See the [release notes](docs/releases/1.1.0.md) and [compatibility contract](docs/versioning.md#stable-1x-compatibility-contract).
 
-The [post-1.0 roadmap](docs/roadmap.md#post-10-priorities) proposes stereo/timer controls, optional sound packs and downloads, then mix organization and recovery. Larger ideas such as optional sync and finished-audio export remain research candidates.
+The [roadmap](docs/roadmap.md#post-10-priorities) proposes optional sound packs and offline downloads, then further mix organization and recovery. Optional sync and finished audio export remain research candidates.
 
 OpenAmbience is an independent project inspired by the experience of layering sounds in [Ambiphone](https://ambiph.one/). It includes a documented product analysis and a static PWA, with original code and graphics, generated textures, and independently sourced openly licensed recordings. It is not affiliated with Ambiphone and does not redistribute its code or hosted audio files.
 
@@ -64,7 +64,7 @@ An alternative is `python3 -m http.server 8080 --bind 127.0.0.1` from this direc
 
 ## Docker deployment
 
-Prebuilt images are published to `ghcr.io/vibeshibe/openambience` for Linux amd64 and arm64. Use `latest` for the current stable build, `1.0.0` for this release, `1.0` for updates within this minor line, or `dev` for development builds.
+Prebuilt images are published to `ghcr.io/vibeshibe/openambience` for Linux amd64 and arm64. Use `latest` for the current main build, `1.1.0` for this release, `1.1` for updates within this minor line, or `dev` for development builds.
 
 ```sh
 docker run -d --name openambience --restart unless-stopped \

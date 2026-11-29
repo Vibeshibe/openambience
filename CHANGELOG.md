@@ -4,15 +4,13 @@ App releases use [Semantic Versioning](docs/versioning.md). Research checkpoints
 
 ## Unreleased
 
+## 1.1.0 — 2026-11-29
+
 - Rename uploaded recordings without breaking their existing mixes. Search saved mixes by mix or sound name, mark favourites, and restore favourite marks from all-mix ZIP backups.
-
 - Add custom sleep timers from 1 minute to 12 hours and adjustable fades, including no fade. Preserve these settings when saving and sharing a mix.
-
 - Add stereo placement and a centre reset to selected sound layers, including radio. Preserve binaural routing and carry stereo settings through saved mixes and version 2 links and ZIPs.
-
 - Raise development and CI minimums to the November Node.js security releases. Refresh Nginx and Alpine packages at container build time and report high and critical image findings in CI. Rebuild the default branch image weekly.
-
-- Document proposed post-1.0 priorities: maintenance, stereo/timer controls, optional sound packs/downloads, mix organization/recovery and longer-term research. No new runtime features are included in this documentation update.
+- Document the roadmap for reliability, optional sound packs, library recovery and longer-term research.
 
 ## 1.0.0 — 2026-10-22
 
