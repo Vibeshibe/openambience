@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 FROM docker.io/library/nginx:stable-alpine
 
+# Apply fixes from the base image's Alpine repositories between upstream rebuilds.
+RUN apk upgrade --no-cache
+
 LABEL org.opencontainers.image.title="OpenAmbience" \
       org.opencontainers.image.description="An offline-capable ambient sound mixer" \
       org.opencontainers.image.source="https://github.com/Vibeshibe/openambience" \

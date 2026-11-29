@@ -65,7 +65,7 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 Use those same two `-f` arguments for subsequent Compose commands managing the local build. The image needs no Node installation or application build step. Only explicitly selected application assets enter the image; source-control data, local environment files, scripts, and tests are excluded.
 
-With a container running, patched Node.js (24.22.1 or a newer 24.x patch recommended; Node 22 requires 22.23.4+) can verify its packaged assets and HTTP behavior:
+With a container running, patched Node.js (24.22.3 or a newer 24.x patch recommended; Node 22 requires 22.23.5+) can verify its packaged assets and HTTP behavior:
 
 ```sh
 node scripts/container-check.js http://127.0.0.1:8080/
@@ -81,7 +81,7 @@ The app's canonical and social preview URLs currently identify the project's pub
 
 ## GitHub Actions publishing
 
-[Container](../.github/workflows/container.yml) first runs syntax/unit checks, validates Compose, builds the image, and smoke-tests it under the Compose restrictions. Pull requests run these checks without publishing. Successful pushes to `dev`, `main`, and `v*.*.*` tags publish multi-platform images, with provenance and an SBOM. Manual dispatch can rebuild those same refs, including refreshing the stable Alpine base image.
+[Container](../.github/workflows/container.yml) runs syntax/unit checks, validates Compose, and smoke-tests the image under the Compose restrictions. Both the test and publish builds pull a fresh base and apply available Alpine package updates. The job summary reports high and critical findings from the test image. Pull requests run these checks without publishing. Successful pushes to `dev`, `main`, and `v*.*.*` tags publish multi-platform images with provenance and an SBOM. Manual dispatch can rebuild those refs. A weekly run refreshes the default branch image.
 
 | Git ref | Image tags |
 | --- | --- |
