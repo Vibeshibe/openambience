@@ -4,6 +4,8 @@ App releases use [Semantic Versioning](docs/versioning.md). Research checkpoints
 
 ## Unreleased
 
+- Add stereo placement and a centre reset to selected sound layers, including radio. Preserve binaural routing and carry stereo settings through saved mixes and version 2 links and ZIPs.
+
 - Raise development and CI minimums to the November Node.js security releases. Refresh Nginx and Alpine packages at container build time and report high and critical image findings in CI. Rebuild the default branch image weekly.
 
 - Document proposed post-1.0 priorities: maintenance, stereo/timer controls, optional sound packs/downloads, mix organization/recovery and longer-term research. No new runtime features are included in this documentation update.

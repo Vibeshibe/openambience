@@ -42,8 +42,8 @@ async function completeRestore(page) {
     const source = await sourceContext.newPage(); await ready(source);
     await source.locator('[data-sound="brown"] .sound-toggle').click();
     await source.locator('[data-sound="binaural-20"] .sound-toggle').click();
-    await setRange(source, '[data-sound="brown"] input', 23);
-    await setRange(source, '[data-sound="binaural-20"] input', 17);
+    await setRange(source, '[data-sound="brown"] .layer-volume', 23);
+    await setRange(source, '[data-sound="binaural-20"] .layer-volume', 17);
     await setRange(source, '#master', 62);
     await source.locator('#open-mixer').click(); await source.locator('#timer').selectOption('30');
     await source.locator('#open-save').click();
@@ -79,11 +79,11 @@ async function completeRestore(page) {
     await source.locator('#sound-files').setInputFiles({ name: 'Personal rain.mp3', mimeType: 'audio/mpeg', buffer: await fs.readFile(path.join(__dirname, '../audio/rain-leaves.mp3')) });
     await source.locator('#upload-category').selectOption('Weather'); await source.locator('#import-submit').click();
     await source.waitForFunction(() => !document.querySelector('#upload-dialog').open);
-    await source.locator('[data-kind="custom"] .sound-toggle').click(); await setRange(source, '[data-kind="custom"] input', 28);
+    await source.locator('[data-kind="custom"] .sound-toggle').click(); await setRange(source, '[data-kind="custom"] .layer-volume', 28);
     await source.locator('#add-radio').click(); await source.locator('#radio-name').fill('Example station');
     await source.locator('#radio-url').fill('https://example.com/live.mp3'); await source.locator('#radio-form button').click();
     await source.waitForFunction(() => !document.querySelector('#radio-dialog').open);
-    await source.locator('[data-kind="radio"] .sound-toggle').click(); await setRange(source, '[data-kind="radio"] input', 34);
+    await source.locator('[data-kind="radio"] .sound-toggle').click(); await setRange(source, '[data-kind="radio"] .layer-volume', 34);
     await source.locator('#open-mixer').click(); await source.locator('#share-current').click();
     await source.locator('#transfer-name').fill('Personal weather');
     assert.equal(await source.locator('#create-link').isDisabled(), true);

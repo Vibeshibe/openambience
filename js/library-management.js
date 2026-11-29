@@ -7,7 +7,8 @@ export function soundUsage(state, id) {
 export const usageSignature = (state, id) => JSON.stringify(soundUsage(state, id));
 export function withoutSound(state, id) {
   const clean = mix => ({ ...mix, enabled: mix.enabled.filter(value => value !== id),
-    levels: Object.fromEntries(Object.entries(mix.levels).filter(([key]) => key !== id)) });
+    levels: Object.fromEntries(Object.entries(mix.levels).filter(([key]) => key !== id)),
+    ...(mix.pans && { pans: Object.fromEntries(Object.entries(mix.pans).filter(([key]) => key !== id)) }) });
   return { ...state, mix: clean(state.mix), saved: state.saved.map(item => ({ ...item, mix: clean(item.mix) })) };
 }
 export function formatBytes(value) {

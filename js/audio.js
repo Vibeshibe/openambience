@@ -54,6 +54,12 @@ export class AudioEngine {
     for (const node of layer.nodes) { try { node.stop?.(); } catch {} node.disconnect(); }
     this.layers.delete(id);
   }
+  createPanner() {
+    const panner = this.context.createStereoPanner();
+    // Upmix mono layers as before so centre preserves their existing level.
+    panner.channelCountMode = 'explicit';
+    return panner;
+  }
   async bufferFor(sound) {
     const ctx = this.context;
     if (sound.kind === 'recording' || sound.kind === 'custom') {
@@ -80,8 +86,10 @@ export class AudioEngine {
         continue;
       }
       if (sound.kind === 'radio') {
-        const radio = new RadioLayer(this.context, sound, this.master, this.onSoundStatus);
-        this.layers.set(id, { radio, gain: radio.gain, nodes: [], bytes: 0 });
+        const panner = this.createPanner();
+        const radio = new RadioLayer(this.context, sound, panner, this.onSoundStatus);
+        panner.connect(this.master);
+        this.layers.set(id, { radio, gain: radio.gain, panner, nodes: [panner], bytes: 0 });
         radio.start();
         continue;
       }
@@ -101,7 +109,8 @@ export class AudioEngine {
       source.loop = true;
       const gain = this.context.createGain();
       gain.gain.value = 0;
-      const nodes = [source, gain];
+      const panner = this.createPanner();
+      const nodes = [source, gain, panner];
       let tail = source;
       if (['rain', 'ocean', 'wind'].includes(id)) {
         const filter = this.context.createBiquadFilter();
@@ -117,13 +126,14 @@ export class AudioEngine {
         lfo.connect(depth).connect(swell.gain); tail.connect(swell); tail = swell;
         lfo.start(); nodes.push(lfo, depth, swell);
       }
-      tail.connect(gain).connect(this.master);
+      tail.connect(gain).connect(panner).connect(this.master);
       source.start();
-      this.layers.set(id, { gain, nodes, bytes: buffer.length * buffer.numberOfChannels * 4 });
+      this.layers.set(id, { gain, panner, nodes, bytes: buffer.length * buffer.numberOfChannels * 4 });
     }
     if (revision !== this.revision) return;
     for (const [id, layer] of this.layers) {
       layer.setBeat?.(this.resolveSound(id)?.beat ?? mix.binauralBeat);
+      layer.panner?.pan.setTargetAtTime((mix.pans?.[id] ?? 0) / 100, this.context.currentTime, 0.06);
       layer.gain.gain.setTargetAtTime(mix.levels[id] / 100 / 3, this.context.currentTime, 0.06);
     }
     this.master.gain.cancelScheduledValues(this.context.currentTime);

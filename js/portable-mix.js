@@ -1,4 +1,4 @@
-import { SOUNDS, normalizeMix } from './state.js';
+import { SOUNDS, isPan, normalizeMix } from './state.js';
 import { CUSTOM_CATEGORIES } from './categories.js';
 import { normalizeRadioUrl } from './radio.js';
 import { createZip, readZip, ZIP_LIMITS, COLLECTION_ZIP_LIMITS } from './zip.js';
@@ -15,7 +15,8 @@ export async function sha256(blob) {
 
 export function validateRecipe(raw, { link = false, allowEmpty = false } = {}) {
   if (!raw || raw.format !== FORMAT) throw new Error('This is not an OpenAmbience mix.');
-  if (raw.schemaVersion !== 1) throw new Error('Unsupported mix version. Update OpenAmbience and try again.');
+  const { schemaVersion } = raw;
+  if (![1, 2].includes(schemaVersion)) throw new Error('Unsupported mix version. Update OpenAmbience and try again.');
   if (!text(raw.name, 40)) throw new Error('The mix needs a name of at most 40 characters.');
   const mix = raw.mix;
   if (!mix || !Array.isArray(mix.enabled) || (!allowEmpty && !mix.enabled.length) || mix.enabled.length > 6
@@ -53,9 +54,15 @@ export function validateRecipe(raw, { link = false, allowEmpty = false } = {}) {
   for (const id of mix.enabled) {
     if (!SOUNDS.some(sound => sound.id === id) && !ids.has(id)) throw new Error(`Missing or unsupported sound: ${id}. Update the app or request a complete ZIP.`);
   }
-  return { format: FORMAT, schemaVersion: 1, name: raw.name.trim(), mix: {
+  const pans = schemaVersion === 2 ? mix.pans ?? {} : {};
+  if (typeof pans !== 'object' || Array.isArray(pans) || Object.entries(pans).some(([id, value]) =>
+    !mix.enabled.includes(id) || !isPan(value) || SOUNDS.some(sound => sound.id === id && sound.kind === 'binaural'))) {
+    throw new Error('The mix contains invalid stereo placement.');
+  }
+  return { format: FORMAT, schemaVersion, name: raw.name.trim(), mix: {
     master: mix.master, timerMinutes: mix.timerMinutes, binauralBeat: mix.binauralBeat,
     enabled: [...mix.enabled], levels: Object.fromEntries(mix.enabled.map(id => [id, mix.levels[id]])),
+    ...(schemaVersion === 2 ? { pans: Object.fromEntries(Object.entries(pans)) } : {}),
   }, sounds };
 }
 
@@ -72,7 +79,9 @@ export function makeRecipe(name, rawMix, catalog, options) {
       id, name: sound.name, kind: 'custom', category: sound.category || 'My sounds', hash: sound.hash,
       path: `audio/${sound.hash}.audio`, size: sound.blob.size, mimeType: sound.blob.type || 'application/octet-stream', durationSeconds: sound.durationSeconds }];
   });
-  return validateRecipe({ format: FORMAT, schemaVersion: 1, name, mix, sounds }, options);
+  const pans = Object.fromEntries(mix.enabled.filter(id => mix.pans[id]).map(id => [id, mix.pans[id]]));
+  const schemaVersion = Object.keys(pans).length ? 2 : 1;
+  return validateRecipe({ format: FORMAT, schemaVersion, name, mix: { ...mix, pans }, sounds }, options);
 }
 
 export function mixLink(recipe, baseUrl) {
@@ -80,7 +89,7 @@ export function mixLink(recipe, baseUrl) {
   const safe = validateRecipe(recipe, { link: true });
   const encoded = btoa(Array.from(new TextEncoder().encode(JSON.stringify(safe)), byte => String.fromCharCode(byte)).join(''))
     .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-  const url = new URL(baseUrl); url.search = ''; url.hash = `mix=v1.${encoded}`;
+  const url = new URL(baseUrl); url.search = ''; url.hash = `mix=v${safe.schemaVersion}.${encoded}`;
   if (url.href.length > MAX_LINK) throw new Error('This mix link is too long. Download its ZIP instead.');
   return url.href;
 }
@@ -88,14 +97,16 @@ export function mixLink(recipe, baseUrl) {
 export function recipeFromHash(hash) {
   if (!hash.startsWith('#mix=')) return null;
   if (hash.length > MAX_LINK) throw new Error('This mix link is too long. Ask for a mix ZIP.');
-  if (!hash.startsWith('#mix=v1.')) throw new Error('Unsupported mix link version. Update OpenAmbience and try again.');
+  const version = /^#mix=v([12])\./.exec(hash);
+  if (!version) throw new Error('Unsupported mix link version. Update OpenAmbience and try again.');
   let raw;
   try {
-    const encoded = hash.slice(8);
+    const encoded = hash.slice(version[0].length);
     if (!/^[A-Za-z0-9_-]+$/.test(encoded)) throw new Error();
     const bytes = Uint8Array.from(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
     raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch { throw new Error('This mix link is damaged or incomplete.'); }
+  if (raw?.schemaVersion !== Number(version[1])) throw new Error('The mix link version does not match its contents.');
   return validateRecipe(raw, { link: true });
 }
 
@@ -131,20 +142,21 @@ export async function importMixZip(file) {
 
 export function validateCollection(raw) {
   if (!raw || raw.format !== 'openambience-mixes') throw new Error('This is not an OpenAmbience mixes download.');
-  if (raw.schemaVersion !== 1) throw new Error('Unsupported mixes version. Update OpenAmbience and try again.');
+  if (![1, 2].includes(raw.schemaVersion)) throw new Error('Unsupported mixes version. Update OpenAmbience and try again.');
   if (!Array.isArray(raw.mixes) || !raw.mixes.length || raw.mixes.length > 20) throw new Error('A mixes download must contain 1 to 20 saved mixes.');
   const mixes = raw.mixes.map(recipe => validateRecipe(recipe, { allowEmpty: true }));
+  if (mixes.some(recipe => recipe.schemaVersion > raw.schemaVersion)) throw new Error('The collection contains a newer mix version.');
   const recordings = new Set(), stations = new Set();
   for (const recipe of mixes) for (const sound of recipe.sounds) {
     if (sound.kind === 'custom') recordings.add(sound.hash); else stations.add(sound.url);
   }
   if (recordings.size > 30 || stations.size > 20) throw new Error('These mixes exceed the library limits of 30 recordings or 20 stations.');
-  return { format: 'openambience-mixes', schemaVersion: 1, mixes };
+  return { format: 'openambience-mixes', schemaVersion: raw.schemaVersion, mixes };
 }
 
 export async function exportMixesZip(saved, catalog) {
-  const collection = validateCollection({ format: 'openambience-mixes', schemaVersion: 1,
-    mixes: saved.map(item => makeRecipe(item.name, item.mix, catalog, { allowEmpty: true })) });
+  const mixes = saved.map(item => makeRecipe(item.name, item.mix, catalog, { allowEmpty: true }));
+  const collection = validateCollection({ format: 'openambience-mixes', schemaVersion: Math.max(1, ...mixes.map(recipe => recipe.schemaVersion)), mixes });
   const entries = [{ name: 'mixes.json', blob: new Blob([JSON.stringify(collection, null, 2)], { type: 'application/json' }) }];
   const included = new Map();
   for (const recipe of collection.mixes) for (const sound of recipe.sounds.filter(item => item.kind === 'custom')) {
@@ -207,8 +219,9 @@ export async function prepareRestore(recipe, files, catalog, inspectAudio, { all
   }
   const enabled = recipe.mix.enabled.map(id => mapping.get(id) || id);
   const levels = Object.fromEntries(recipe.mix.enabled.map(id => [mapping.get(id) || id, recipe.mix.levels[id]]));
+  const pans = Object.fromEntries(Object.entries(recipe.mix.pans ?? {}).map(([id, value]) => [mapping.get(id) || id, value]));
   if (new Set(enabled).size !== enabled.length) throw new Error('This mix refers to the same local sound more than once.');
-  return { additions, mix: normalizeMix({ ...recipe.mix, enabled, levels }, [...catalog, ...additions]) };
+  return { additions, mix: normalizeMix({ ...recipe.mix, enabled, levels, pans }, [...catalog, ...additions]) };
 }
 
 export async function prepareCollectionRestore(collection, indices, files, catalog, inspectAudio, savedCount = 0) {

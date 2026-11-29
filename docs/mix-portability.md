@@ -61,8 +61,14 @@ Apps before 0.9.0 cannot restore collection archives. Individual downloads and v
 
 `sounds` contains descriptors only for selected custom recordings and radio stations. The same versioned contract is used inside links and ZIPs; links prohibit custom descriptors. Recipes contain one to six distinct supported sound IDs. Volumes range from 0 to 100; timer values are 0, 15, 30 or 60 minutes. `binauralBeat` retains the older mix compatibility setting; fixed binaural preset IDs retain their own frequencies and levels. Playback state and timer deadlines are excluded.
 
+## Version 2 stereo placement
+
+Selected ordinary layers can be positioned in stereo. Stereo settings follow the layer through saved mixes, export and restore. A mix with off-centre layers uses a version 2 recipe and a `#mix=v2.<payload>` link. Its `mix.pans` object maps selected layer IDs to integer values from −100 (left) through 0 (centre) to 100 (right). Omitted layers default to centre. Binaural layers always use their separate left and right tones.
+
+A collection that contains a version 2 recipe uses collection version 2 and can also include version 1 recipes. Default settings can still be exported in version 1. Existing links and ZIPs remain readable and load with centred layers.
+
 ## Storage migration and offline use
 
 The `openambience` IndexedDB database is now version 2. The existing `sounds` store is retained; the new `state` store holds the current mix and saved mix snapshot under `current`. When that snapshot is absent, the app reads `openambience.v2` or the older `openambience.v1` localStorage value and saves the normalized state into IndexedDB. Original localStorage values are retained as a migration fallback and are no longer updated. Existing sound IDs and audio blobs are unchanged. Old mixes get a timer duration of zero.
 
-Wait for **Library ready offline** before disconnecting. The service worker includes the new portable-mix and ZIP modules. Link previews, ZIP download/import and local playback work offline once the app is cached. Radio remains online only. ZIP downloads are backups you control; browser storage can still be cleared or evicted. Stereo placement and account-based sync remain future work.
+Wait for **Library ready offline** before disconnecting. Link previews, ZIP download/import and local playback work offline once the app is cached. Radio remains online only. ZIP downloads are backups you control; browser storage can still be cleared or evicted.

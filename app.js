@@ -38,6 +38,7 @@ let selectedCategories = readCategoryFilters(storage);
 let lastAudibleVolume = mix.master || 40;
 const symbols = { rain: '☂', thunder: 'ϟ', wind: '≋', ocean: '≈', water: '≋', fire: '♨', bird: '♪', moon: '☾', cup: '☕', fan: '✺', cat: '♧' };
 const normalize = value => normalizeMix(value, catalog);
+const panLabel = value => value === 0 ? 'Centre' : `${Math.abs(value)}% ${value < 0 ? 'left' : 'right'}`;
 function persist() {
   // Do not overwrite recipes with custom IDs if their database could not load.
   if (!db || libraryBusy) return;
@@ -71,8 +72,15 @@ function sync() {
     const id = card.dataset.sound, enabled = mix.enabled.includes(id);
     card.classList.toggle('active', enabled);
     card.querySelector('.sound-toggle').setAttribute('aria-pressed', String(enabled));
-    card.querySelector('input').value = mix.levels[id];
+    card.querySelector('.layer-volume').value = mix.levels[id];
     card.querySelector('output').value = `${mix.levels[id]}%`;
+    const panControl = card.querySelector('.pan-control');
+    if (panControl) {
+      const value = mix.pans[id] ?? 0, slider = panControl.querySelector('input');
+      panControl.hidden = !enabled;
+      slider.value = value;
+      slider.setAttribute('aria-valuetext', panLabel(value));
+    }
     if (id === 'binaural') card.querySelector('.sound-name').textContent = `Saved binaural ${mix.binauralBeat} Hz`;
   }
   $('#master').value = mix.master;
@@ -174,7 +182,7 @@ function renderSounds() {
       card.querySelector('.sound-kind').classList.add('sound-meta');
       card.querySelector('.sound-kind').replaceChildren(badge, category);
     }
-    const slider = card.querySelector('input'); slider.id = `volume-${sound.id}`;
+    const slider = card.querySelector('input'); slider.id = `volume-${sound.id}`; slider.className = 'layer-volume';
     slider.setAttribute('aria-label', `${sound.name} volume`);
     card.querySelector('label').htmlFor = slider.id;
     card.querySelector('output').htmlFor = slider.id;
@@ -185,6 +193,23 @@ function renderSounds() {
       sync(); void updateAudio();
     };
     slider.oninput = () => { mix.levels[sound.id] = Number(slider.value); sync(); void updateAudio(); };
+    if (sound.kind !== 'binaural') {
+      const control = document.createElement('div'); control.className = 'pan-control';
+      const label = document.createElement('label'); label.textContent = 'Stereo pan';
+      const pan = document.createElement('input');
+      pan.type = 'range'; pan.id = `pan-${sound.id}`; pan.min = '-100'; pan.max = '100'; pan.step = '1';
+      pan.setAttribute('aria-label', `${sound.name} stereo pan`);
+      label.htmlFor = pan.id;
+      const centre = document.createElement('button'); centre.type = 'button'; centre.className = 'text-button';
+      centre.textContent = 'Centre'; centre.setAttribute('aria-label', `Centre ${sound.name}`);
+      const setPan = value => {
+        if (value === 0) delete mix.pans[sound.id]; else mix.pans[sound.id] = value;
+        sync(); void updateAudio();
+      };
+      pan.oninput = () => setPan(Number(pan.value));
+      centre.onclick = () => setPan(0);
+      control.append(label, centre, pan); card.append(control);
+    }
     if (sound.kind === 'binaural') {
       card.querySelector('.sound-kind').textContent = sound.band ? `${sound.band.toUpperCase()} · GENERATED TONES` : 'GENERATED TONES';
       const description = document.createElement('p'); description.className = 'sound-description';
@@ -598,7 +623,8 @@ function previewRestore(recipe, files, save) {
   $('#restore-summary').textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${recipe.mix.timerMinutes ? `${recipe.mix.timerMinutes} minute timer` : 'No timer'}`;
   $('#restore-sounds').replaceChildren(...recipe.mix.enabled.map(id => {
     const item = document.createElement('li'), sound = recipe.sounds.find(sound => sound.id === id) || SOUNDS.find(sound => sound.id === id);
-    item.textContent = `${sound.name} · ${recipe.mix.levels[id]}%${sound.kind === 'radio' ? ' · Radio, internet required' : sound.kind === 'custom' ? ' · Recording included' : ''}`;
+    const pan = recipe.mix.pans?.[id];
+    item.textContent = `${sound.name} · ${recipe.mix.levels[id]}%${pan ? ` · ${panLabel(pan)}` : ''}${sound.kind === 'radio' ? ' · Radio, internet required' : sound.kind === 'custom' ? ' · Recording included' : ''}`;
     return item;
   }));
   $('#restore-save').checked = save;

@@ -23,18 +23,39 @@ test('versioned fragment URLs round-trip Unicode names, selected levels, timer a
   assert.match(url.hash, /^#mix=v1\.[A-Za-z0-9_-]+$/);
   assert.deepEqual(recipeFromHash(url.hash), recipe);
   assert.equal(recipeFromHash('#library'), null);
-  assert.throws(() => recipeFromHash('#mix=v2.abc'), /version/);
+  assert.throws(() => recipeFromHash('#mix=v3.abc'), /version/);
   assert.throws(() => recipeFromHash('#mix=v1.%'), /damaged/);
   assert.throws(() => recipeFromHash(`#mix=v1.${'a'.repeat(16000)}`), /too long/);
 });
 
 test('strict portable validation reports missing layers rather than normalizing them away', () => {
   for (const mutate of [
-    r => { r.schemaVersion = 2; }, r => { r.mix.enabled.push('unknown'); r.mix.levels.unknown = 50; },
+    r => { r.schemaVersion = 3; }, r => { r.mix.enabled.push('unknown'); r.mix.levels.unknown = 50; },
     r => { r.mix.master = -1; }, r => { r.mix.timerMinutes = 12; }, r => { r.mix.levels.rain = '23'; },
     r => { r.mix.enabled.push('rain'); }, r => { r.mix.enabled = []; }, r => { r.sounds = {}; },
   ]) { const recipe = base(); mutate(recipe); assert.throws(() => validateRecipe(recipe)); }
   assert.throws(() => makeRecipe('Missing', { enabled: ['custom-gone'] }, SOUNDS), /missing/);
+});
+
+test('stereo settings survive version 2 links and recording ID changes during ZIP restore', async () => {
+  const { catalog, mix, custom } = await customFixture();
+  mix.pans = { brown: -70, [custom.id]: 35, 'binaural-20': 100, rain: 5 };
+  const recipe = makeRecipe('Stereo rain', mix, catalog);
+  assert.equal(recipe.schemaVersion, 2);
+  assert.deepEqual(recipe.mix.pans, { brown: -70, [custom.id]: 35 });
+  const { files, recipe: restored } = await importMixZip(await exportMixZip(recipe, catalog));
+  const local = { ...custom, id: 'custom-local' };
+  const prepared = await prepareRestore(restored, files, [...SOUNDS, local], async () => 12);
+  assert.deepEqual(prepared.mix.pans, { brown: -70, [local.id]: 35 });
+
+  const linkRecipe = makeRecipe('Stereo', { enabled: ['brown'], pans: { brown: 90 } }, SOUNDS);
+  const { hash } = new URL(mixLink(linkRecipe, 'https://example.com/'));
+  assert.match(hash, /^#mix=v2\./);
+  assert.deepEqual(recipeFromHash(hash), linkRecipe);
+  assert.throws(() => recipeFromHash(hash.replace('v2.', 'v1.')), /version/);
+  for (const pans of [{ brown: 101 }, { rain: -5 }, { 'binaural-20': 50 }]) {
+    assert.throws(() => validateRecipe({ ...recipe, mix: { ...recipe.mix, pans } }), /stereo placement/);
+  }
 });
 
 test('ZIP includes only referenced custom bytes, settings and available credits', async () => {

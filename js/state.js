@@ -17,6 +17,7 @@ export const PRESETS = [
   { name: 'Slow evening', note: 'Let the day settle', levels: { fire: 55, crickets: 25 } },
 ];
 const percent = (value, fallback) => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : fallback;
+export const isPan = value => Number.isInteger(value) && Math.abs(value) <= 100;
 export function normalizeMix(raw = {}, catalog = SOUNDS) {
   if (!raw || typeof raw !== 'object') raw = {};
   const binauralBeat = normalizeBinauralBeat(raw.binauralBeat);
@@ -28,6 +29,8 @@ export function normalizeMix(raw = {}, catalog = SOUNDS) {
     binauralBeat,
     timerMinutes: [0, 15, 30, 60].includes(raw.timerMinutes) ? raw.timerMinutes : 0,
     levels: Object.fromEntries(catalog.map(({ id }) => [id, percent(migrateLevel && id === replacement ? raw.levels?.binaural : raw.levels?.[id], 50)])),
+    pans: Object.fromEntries(catalog.filter(({ id, kind }) => kind !== 'binaural' && raw.pans?.[id] && isPan(raw.pans[id]))
+      .map(({ id }) => [id, raw.pans[id]])),
     enabled: catalog.filter(({ id }) => enabled.includes(id)).map(({ id }) => id).slice(0, 6),
   };
 }

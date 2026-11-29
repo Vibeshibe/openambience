@@ -60,7 +60,33 @@ const assert = require('node:assert/strict');
       assert.ok(result.leftLeak < .00001 && result.rightLeak < .00001, JSON.stringify(result));
     }
     const toggle = id => page.locator(`[data-sound="${id}"] .sound-toggle`);
+    const stereo = await page.evaluate(async () => {
+      const { AudioEngine } = await import('./js/audio.js');
+      const { SOUNDS, normalizeMix } = await import('./js/state.js');
+      const results = [];
+      for (const pan of [-100, 0, 100]) {
+        const ctx = new OfflineAudioContext(2, 48000, 48000);
+        const engine = new AudioEngine(id => SOUNDS.find(sound => sound.id === id));
+        engine.context = ctx; engine.master = ctx.createGain(); engine.master.connect(ctx.destination);
+        await engine.update(normalizeMix({ enabled: ['brown'], pans: { brown: pan } }));
+        const buffer = await ctx.startRendering();
+        results.push([0, 1].map(channel => buffer.getChannelData(channel).slice(40000).reduce((sum, sample) => sum + sample ** 2, 0)));
+      }
+      return results;
+    });
+    const [[left, leftLeak], [centreLeft, centreRight], [rightLeak, right]] = stereo;
+    assert.ok(left > .01 && leftLeak / left < .00001);
+    assert.ok(right > .01 && rightLeak / right < .00001);
+    assert.ok(centreLeft > .01 && Math.abs(centreLeft / centreRight - 1) < .00001);
+    const pan = page.getByRole('slider', { name: 'Brown noise stereo pan' });
+    await toggle('brown').click();
+    await pan.press('Home');
+    assert.equal(await pan.getAttribute('aria-valuetext'), '100% left');
+    await page.getByRole('button', { name: 'Centre Brown noise' }).click();
+    assert.equal(await pan.inputValue(), '0');
+    await toggle('brown').click();
     assert.equal(await page.locator('[data-kind="binaural"]:visible').count(), 8);
+    assert.equal(await page.locator('[data-kind="binaural"] .pan-control').count(), 0);
     assert.equal(await page.locator('[data-kind="binaural"] select').count(), 0);
     for (const [band, beats] of [['Delta', [2]], ['Theta', [4, 6]], ['Alpha', [8, 10]], ['Beta', [14, 20, 30]]]) {
       await page.locator('#search').fill(band);

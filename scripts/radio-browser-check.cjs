@@ -64,7 +64,7 @@ async function importFile(page, file) {
  await page.locator('#play').click();await page.waitForFunction(()=>document.querySelector('.radio-state').textContent.includes('Live'));
  await page.waitForFunction(()=>{const values=new Float32Array(2048);window.__analysers[0].getFloatTimeDomainData(values);return values.some(value=>Math.abs(value)>.001);});
  assert.equal(await page.evaluate(()=>window.__radios[0].crossOrigin),'anonymous');
- await chooseCategory(page, 'Radio');await page.locator(`[data-sound="${radioID}"] input`).fill('31');
+ await chooseCategory(page, 'Radio');await page.locator(`[data-sound="${radioID}"] .layer-volume`).fill('31');
  await page.locator('#volume-toggle').click();
  await page.locator('#master').fill('28');
  await page.locator('#mute').click();assert.equal(await page.locator('#master').inputValue(),'0');
@@ -99,7 +99,7 @@ async function importFile(page, file) {
  await page.waitForFunction(()=>document.querySelector('#offline').textContent.includes('ready offline'));
  await page.reload();await page.waitForSelector('.sound-card:visible');assert.equal(await page.locator('#category-heading').textContent(),'Water');
  await page.locator('#mixes-tab').click();await page.getByRole('button',{name:'Radio and brown',exact:true}).click();await page.locator('#library-tab').click();
- await chooseCategory(page, 'Radio');assert.equal(await page.locator('[data-kind="radio"] input').inputValue(),'31');
+ await chooseCategory(page, 'Radio');assert.equal(await page.locator('[data-kind="radio"] .layer-volume').inputValue(),'31');
  await context.setOffline(true);await page.reload();await page.waitForSelector('.sound-card:visible');
  const before=requests;await page.locator('#play').click();await page.waitForFunction(()=>document.querySelector('#play').textContent.includes('Pause'));
  assert.equal(requests,before);assert.match(await page.locator('.radio-state').textContent(),/Offline/);
