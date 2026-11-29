@@ -1,4 +1,4 @@
-import { SOUNDS, isPan, normalizeMix } from './state.js';
+import { SOUNDS, DEFAULT_FADE_SECONDS, FADE_OPTIONS, TIMER_PRESETS, isPan, isTimerDuration, normalizeMix } from './state.js';
 import { CUSTOM_CATEGORIES } from './categories.js';
 import { normalizeRadioUrl } from './radio.js';
 import { createZip, readZip, ZIP_LIMITS, COLLECTION_ZIP_LIMITS } from './zip.js';
@@ -21,7 +21,7 @@ export function validateRecipe(raw, { link = false, allowEmpty = false } = {}) {
   const mix = raw.mix;
   if (!mix || !Array.isArray(mix.enabled) || (!allowEmpty && !mix.enabled.length) || mix.enabled.length > 6
     || new Set(mix.enabled).size !== mix.enabled.length || !mix.enabled.every(idValid)
-    || !percent(mix.master) || ![0, 15, 30, 60].includes(mix.timerMinutes)
+    || !percent(mix.master) || !(schemaVersion === 1 ? TIMER_PRESETS.includes(mix.timerMinutes) : isTimerDuration(mix.timerMinutes))
     || ![2, 4, 6, 8, 10, 14, 20, 30].includes(mix.binauralBeat)
     || !mix.levels || !mix.enabled.every(id => Object.hasOwn(mix.levels, id) && percent(mix.levels[id]))) throw new Error('The mix contains invalid layers, levels, or timer settings.');
   if (!Array.isArray(raw.sounds) || raw.sounds.length > 6) throw new Error('Invalid mix sound list.');
@@ -55,6 +55,8 @@ export function validateRecipe(raw, { link = false, allowEmpty = false } = {}) {
     if (!SOUNDS.some(sound => sound.id === id) && !ids.has(id)) throw new Error(`Missing or unsupported sound: ${id}. Update the app or request a complete ZIP.`);
   }
   const pans = schemaVersion === 2 ? mix.pans ?? {} : {};
+  const fadeSeconds = mix.fadeSeconds === undefined ? DEFAULT_FADE_SECONDS : mix.fadeSeconds;
+  if (schemaVersion === 2 && !FADE_OPTIONS.includes(fadeSeconds)) throw new Error('The mix contains an invalid fade duration.');
   if (typeof pans !== 'object' || Array.isArray(pans) || Object.entries(pans).some(([id, value]) =>
     !mix.enabled.includes(id) || !isPan(value) || SOUNDS.some(sound => sound.id === id && sound.kind === 'binaural'))) {
     throw new Error('The mix contains invalid stereo placement.');
@@ -62,7 +64,7 @@ export function validateRecipe(raw, { link = false, allowEmpty = false } = {}) {
   return { format: FORMAT, schemaVersion, name: raw.name.trim(), mix: {
     master: mix.master, timerMinutes: mix.timerMinutes, binauralBeat: mix.binauralBeat,
     enabled: [...mix.enabled], levels: Object.fromEntries(mix.enabled.map(id => [id, mix.levels[id]])),
-    ...(schemaVersion === 2 ? { pans: Object.fromEntries(Object.entries(pans)) } : {}),
+    ...(schemaVersion === 2 ? { pans: Object.fromEntries(Object.entries(pans)), fadeSeconds } : {}),
   }, sounds };
 }
 
@@ -80,7 +82,7 @@ export function makeRecipe(name, rawMix, catalog, options) {
       path: `audio/${sound.hash}.audio`, size: sound.blob.size, mimeType: sound.blob.type || 'application/octet-stream', durationSeconds: sound.durationSeconds }];
   });
   const pans = Object.fromEntries(mix.enabled.filter(id => mix.pans[id]).map(id => [id, mix.pans[id]]));
-  const schemaVersion = Object.keys(pans).length ? 2 : 1;
+  const schemaVersion = Object.keys(pans).length || !TIMER_PRESETS.includes(mix.timerMinutes) || mix.fadeSeconds !== DEFAULT_FADE_SECONDS ? 2 : 1;
   return validateRecipe({ format: FORMAT, schemaVersion, name, mix: { ...mix, pans }, sounds }, options);
 }
 

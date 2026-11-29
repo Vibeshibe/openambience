@@ -116,8 +116,12 @@
   <dialog id="mixer-dialog" class="mix-dialog" aria-labelledby="mixer-title">
     <div class="dialog-heading"><h2 id="mixer-title">Mix options</h2><button class="close quiet" aria-label="Close mix options">✕</button></div>
     <div class="mix-summary"><div class="player-summary"><strong id="layer-count">Your quiet starts here</strong><span id="countdown">Nothing playing</span></div><p id="active-names" class="hint"></p></div>
-    <label class="field" for="timer">Sleep timer<select id="timer"><option value="0">Keep playing</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
-    <p class="hint timer-help">Gently fades out over the final five seconds.</p>
+    <label class="field" for="timer">Sleep timer<select id="timer"><option value="0">Keep playing</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="custom">Custom duration</option></select></label>
+    <form id="custom-timer" hidden>
+      <label class="field" for="timer-minutes">Duration in minutes<input id="timer-minutes" type="number" min="1" max="720" step="1" required inputmode="numeric"></label>
+      <button class="quiet" type="submit">Set timer</button>
+    </form>
+    <label class="field" id="fade-field" for="timer-fade" hidden>Fade out over<select id="timer-fade"></select></label>
     <p class="hint keyboard-help">Keyboard: Space plays or pauses when focus is outside a control and no dialog is open. Focused buttons use Space or Enter; sliders use arrow keys.</p>
     <div class="mix-option-actions"><button id="open-save" class="option-action"><span>Save mix</span><span aria-hidden="true">＋</span></button><button id="share-current" class="option-action"><span>Share / download mix</span><span aria-hidden="true">↗</span></button></div>
     <div class="dialog-danger"><button id="reset" class="quiet">Clear this mix</button></div>

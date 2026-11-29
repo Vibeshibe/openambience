@@ -58,6 +58,19 @@ test('stereo settings survive version 2 links and recording ID changes during ZI
   }
 });
 
+test('custom sleep duration and fade survive sharing while version 1 keeps its defaults', async () => {
+  const recipe = makeRecipe('Sleep', { enabled: ['brown'], timerMinutes: 7, fadeSeconds: 0 }, SOUNDS);
+  assert.equal(recipe.schemaVersion, 2);
+  const { hash } = new URL(mixLink(recipe, 'https://example.com/'));
+  const restored = await prepareRestore(recipeFromHash(hash), undefined, SOUNDS);
+  assert.equal(restored.mix.timerMinutes, 7);
+  assert.equal(restored.mix.fadeSeconds, 0);
+  assert.equal((await prepareRestore(base(), undefined, SOUNDS)).mix.fadeSeconds, 5);
+  for (const options of [{ timerMinutes: 721 }, { timerMinutes: 1.5 }, { fadeSeconds: 10 }]) {
+    assert.throws(() => validateRecipe({ ...recipe, mix: { ...recipe.mix, ...options } }), /timer|fade/);
+  }
+});
+
 test('ZIP includes only referenced custom bytes, settings and available credits', async () => {
   const { recipe, catalog, custom } = await customFixture();
   assert.throws(() => mixLink(recipe, 'https://example.com/'), /ZIP/);

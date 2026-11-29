@@ -43,8 +43,9 @@ export class AudioEngine {
     this.context.addEventListener('statechange', () => this.onPlaybackState?.(this.context.state));
     this.master = this.context.createGain();
     this.master.gain.value = 0;
+    this.sleep = this.context.createGain();
     const compressor = this.context.createDynamicsCompressor();
-    this.master.connect(compressor).connect(this.context.destination);
+    this.master.connect(this.sleep).connect(compressor).connect(this.context.destination);
     this.transport = new MediaTransport(this.context, this.master, () => this.onPlaybackState?.('interrupted'));
   }
   remove(id) {
@@ -158,15 +159,19 @@ export class AudioEngine {
     for (const layer of this.layers.values()) layer.radio?.offline();
   }
   retryRadio(id) { this.layers.get(id)?.radio?.start(); }
-  scheduleSleep(seconds, master) {
-    if (!this.context) return;
+  scheduleSleep(seconds, fadeSeconds) {
+    if (!this.sleep) return;
     const now = this.context.currentTime;
-    const parameter = this.master.gain;
+    const parameter = this.sleep.gain;
     parameter.cancelScheduledValues(now);
-    parameter.setValueAtTime(master / 100, now);
-    if (seconds > 0) {
-      parameter.setValueAtTime(master / 100, now + Math.max(0, seconds - 5));
-      parameter.linearRampToValueAtTime(0, now + seconds);
+    if (seconds === null || seconds <= 0) {
+      parameter.setValueAtTime(seconds === null ? 1 : 0, now);
+      return;
     }
+    parameter.setValueAtTime(fadeSeconds ? Math.min(1, seconds / fadeSeconds) : 1, now);
+    if (fadeSeconds > 0) {
+      if (seconds > fadeSeconds) parameter.setValueAtTime(1, now + seconds - fadeSeconds);
+      parameter.linearRampToValueAtTime(0, now + seconds);
+    } else parameter.setValueAtTime(0, now + seconds);
   }
 }

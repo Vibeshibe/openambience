@@ -18,6 +18,11 @@ export const PRESETS = [
 ];
 const percent = (value, fallback) => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : fallback;
 export const isPan = value => Number.isInteger(value) && Math.abs(value) <= 100;
+export const TIMER_PRESETS = [0, 15, 30, 60];
+export const FADE_OPTIONS = [0, 5, 15, 30, 60, 120, 300];
+export const DEFAULT_FADE_SECONDS = 5;
+export const MAX_TIMER_MINUTES = 720;
+export const isTimerDuration = value => Number.isInteger(value) && value >= 0 && value <= MAX_TIMER_MINUTES;
 export function normalizeMix(raw = {}, catalog = SOUNDS) {
   if (!raw || typeof raw !== 'object') raw = {};
   const binauralBeat = normalizeBinauralBeat(raw.binauralBeat);
@@ -27,7 +32,8 @@ export function normalizeMix(raw = {}, catalog = SOUNDS) {
   return {
     master: percent(raw.master, 40),
     binauralBeat,
-    timerMinutes: [0, 15, 30, 60].includes(raw.timerMinutes) ? raw.timerMinutes : 0,
+    timerMinutes: isTimerDuration(raw.timerMinutes) ? raw.timerMinutes : 0,
+    fadeSeconds: FADE_OPTIONS.includes(raw.fadeSeconds) ? raw.fadeSeconds : DEFAULT_FADE_SECONDS,
     levels: Object.fromEntries(catalog.map(({ id }) => [id, percent(migrateLevel && id === replacement ? raw.levels?.binaural : raw.levels?.[id], 50)])),
     pans: Object.fromEntries(catalog.filter(({ id, kind }) => kind !== 'binaural' && raw.pans?.[id] && isPan(raw.pans[id]))
       .map(({ id }) => [id, raw.pans[id]])),

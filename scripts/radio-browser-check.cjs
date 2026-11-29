@@ -82,7 +82,9 @@ async function importFile(page, file) {
  assert.equal(await page.locator('[data-sound="brown"]').getAttribute('class'),'sound-card active');
  assert.match(await page.locator('#play').textContent(),/Pause/);
  assert.equal(await page.evaluate(()=>window.__contexts[0].state),'running');
+ await blocked.locator('.sound-toggle').click();
  await blocked.locator('.remove-sound').click();
+ await page.locator('#confirm-remove-sound').click();
  await page.waitForFunction(()=>document.querySelectorAll('[data-kind="radio"]').length===1);
  await context.setOffline(true);
  await page.waitForFunction(()=>document.querySelector('.radio-state').textContent.includes('Offline'));

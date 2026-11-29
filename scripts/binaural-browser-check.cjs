@@ -23,6 +23,25 @@ const assert = require('node:assert/strict');
     await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:8080/');
     await page.waitForSelector('[data-sound="binaural-6"]');
     assert.equal(await page.evaluate(() => window.__contexts.length), 0);
+    const envelopes = await page.evaluate(async () => {
+      const { AudioEngine } = await import('./js/audio.js');
+      const values = [];
+      for (const fade of [0, 1]) {
+        const ctx = new OfflineAudioContext(1, 24000, 8000);
+        const engine = new AudioEngine(() => {});
+        engine.context = ctx; engine.sleep = ctx.createGain(); engine.sleep.connect(ctx.destination);
+        const source = ctx.createConstantSource();
+        source.connect(engine.sleep); source.start();
+        engine.scheduleSleep(2, fade);
+        const data = (await ctx.startRendering()).getChannelData(0);
+        values.push([data[4000], data[12000], data[20000]]);
+      }
+      return values;
+    });
+    assert.deepEqual(envelopes[0], [1, 1, 0]);
+    assert.equal(envelopes[1][0], 1);
+    assert.ok(Math.abs(envelopes[1][1] - .5) < .00001);
+    assert.equal(envelopes[1][2], 0);
     assert.equal(await page.locator('[data-sound="birds"] .sound-name').textContent(), 'Morning birds');
     const spectra = await page.evaluate(async () => {
       const { AudioEngine } = await import('./js/audio.js');
@@ -136,6 +155,24 @@ const assert = require('node:assert/strict');
     await page.locator('#mixer-dialog .close').click(); await page.clock.fastForward(901000);
     await page.waitForFunction(() => window.__contexts[0].state === 'suspended');
     assert.match(await page.locator('#status').textContent(), /Sleep timer finished/);
+    await page.locator('#open-mixer').click();
+    await page.locator('#timer').selectOption('custom');
+    await page.getByRole('spinbutton', { name: 'Duration in minutes' }).fill('2');
+    await page.getByRole('button', { name: 'Set timer', exact: true }).click();
+    await page.locator('#timer-fade').selectOption('30');
+    await page.locator('#mixer-dialog .close').click();
+    await page.locator('#play').click();
+    await page.waitForFunction(() => navigator.mediaSession.playbackState === 'playing');
+    await page.clock.fastForward(61_000);
+    assert.equal(await page.evaluate(() => window.__contexts[0].state), 'running');
+    await page.clock.fastForward(61_000);
+    await page.waitForFunction(() => window.__contexts[0].state === 'suspended');
+    await page.reload(); await page.waitForSelector('[data-sound="brown"]');
+    await page.locator('#open-mixer').click();
+    assert.equal(await page.locator('#timer').inputValue(), 'custom');
+    assert.equal(await page.locator('#timer-minutes').inputValue(), '2');
+    assert.equal(await page.locator('#timer-fade').inputValue(), '30');
+    await page.locator('#mixer-dialog .close').click();
     await context.setOffline(false);
     // Exercise an old recipe through the same normalizer as current snapshots.
     await page.evaluate(async () => {
@@ -155,6 +192,6 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => window.__contexts[0].state === 'suspended');
     assert.equal(await page.locator('[data-sound="binaural"]').isVisible(), false);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ browser: await browser.version(), spectra, checks: ['all beat presets rendered through the master compressor with isolated stereo frequencies', 'eight preset cards with searchable frequency bands', 'preset switching cleans up oscillators', 'legacy saved frequencies and levels preserved', 'pause/resume and oscillator cleanup', 'saved mix and offline reload preserve beat selection without autoplay', 'offline playback and sleep timer', 'no page errors'] }, null, 2));
+    console.log(JSON.stringify({ browser: await browser.version(), spectra, checks: ['isolated binaural frequencies and ordinary stereo pan', 'eight searchable presets', 'preset switching and oscillator cleanup', 'legacy saved frequencies and levels preserved', 'pause/resume', 'saved mix and offline reload without autoplay', 'timer presets, custom timer persistence and rendered fade', 'no page errors'] }, null, 2));
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

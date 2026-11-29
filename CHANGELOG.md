@@ -4,6 +4,8 @@ App releases use [Semantic Versioning](docs/versioning.md). Research checkpoints
 
 ## Unreleased
 
+- Add custom sleep timers from 1 minute to 12 hours and adjustable fades, including no fade. Preserve these settings when saving and sharing a mix.
+
 - Add stereo placement and a centre reset to selected sound layers, including radio. Preserve binaural routing and carry stereo settings through saved mixes and version 2 links and ZIPs.
 
 - Raise development and CI minimums to the November Node.js security releases. Refresh Nginx and Alpine packages at container build time and report high and critical image findings in CI. Rebuild the default branch image weekly.

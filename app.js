@@ -1,4 +1,4 @@
-import { SOUNDS, PRESETS, normalizeMix, presetMix, readStore } from './js/state.js';
+import { SOUNDS, PRESETS, TIMER_PRESETS, FADE_OPTIONS, MAX_TIMER_MINUTES, normalizeMix, presetMix, readStore } from './js/state.js';
 import { CATEGORIES, FILTER_CATEGORIES, CUSTOM_CATEGORIES, categoryOf, matchesCategory, matchesCategories, normalizeCategories, readCategoryFilters } from './js/categories.js';
 import { normalizeRadioUrl } from './js/radio.js';
 import { AudioEngine } from './js/audio.js';
@@ -32,6 +32,7 @@ const engine = new AudioEngine(id => catalog.find(sound => sound.id === id),
     }
   });
 let playing = false, busy = false, deadline = 0, installPrompt;
+let editingCustomDuration = false;
 let playbackRevision = 0, sessionStarted = false;
 const mediaSession = new MixMediaSession({ play, pause: () => pause(), stop: () => pause(true) });
 let selectedCategories = readCategoryFilters(storage);
@@ -46,7 +47,9 @@ function persist() {
     status('Browser storage is full or blocked. Changes will only last for this visit.');
   });
 }
-function scheduleTimer() { engine.scheduleSleep(deadline ? Math.max(0, (deadline - Date.now()) / 1000) : 0, mix.master); }
+function scheduleTimer() {
+  engine.scheduleSleep(deadline ? (deadline - Date.now()) / 1000 : null, Math.min(mix.fadeSeconds, mix.timerMinutes * 60));
+}
 let audioUpdating = false, audioDirty = false;
 async function updateAudio() {
   if (!mix.enabled.length && busy) { await pause(true); return; }
@@ -84,7 +87,7 @@ function sync() {
     if (id === 'binaural') card.querySelector('.sound-name').textContent = `Saved binaural ${mix.binauralBeat} Hz`;
   }
   $('#master').value = mix.master;
-  $('#timer').value = String(mix.timerMinutes);
+  syncTimerControls();
   $('#master-value').value = `${mix.master}%`;
   $('#master').setAttribute('aria-valuetext', `${mix.master} percent`);
   $('#master').style.setProperty('--volume', `${mix.master}%`);
@@ -287,7 +290,7 @@ async function play() {
     playing = true; sessionStarted = true;
     await updateAudio();
     if (!playing || revision !== playbackRevision) return;
-    const minutes = Number($('#timer').value); deadline = minutes ? Date.now() + minutes * 60000 : 0;
+    restartSleepTimer();
     scheduleTimer(); status('Settle in. Your mix is playing.', true);
   } catch (error) { if (revision === playbackRevision) { await pause(); status(`Could not play this mix. ${error.message}`); } }
   finally { busy = false; sync(); }
@@ -336,10 +339,49 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', () => { if (!$('#volume-popout').hidden) fitVolumePopout(); });
 new ResizeObserver(() => { if (!$('#volume-popout').hidden) fitVolumePopout(); }).observe($('.player-dock'));
-$('#timer').onchange = () => {
-  const minutes = Number($('#timer').value); mix.timerMinutes = minutes; deadline = playing && minutes ? Date.now() + minutes * 60000 : 0;
+for (const seconds of FADE_OPTIONS) {
+  const option = document.createElement('option');
+  option.value = String(seconds);
+  option.textContent = seconds === 0 ? 'No fade' : seconds < 60 ? `${seconds} seconds` : `${seconds / 60} minute${seconds === 60 ? '' : 's'}`;
+  $('#timer-fade').append(option);
+}
+$('#timer-minutes').max = String(MAX_TIMER_MINUTES);
+function syncTimerControls() {
+  const custom = editingCustomDuration || !TIMER_PRESETS.includes(mix.timerMinutes);
+  $('#timer').value = custom ? 'custom' : String(mix.timerMinutes);
+  $('#custom-timer').hidden = !custom;
+  $('#fade-field').hidden = !mix.timerMinutes && !custom;
+  $('#timer-fade').value = String(mix.fadeSeconds);
+}
+function restartSleepTimer() {
+  deadline = playing && mix.timerMinutes ? Date.now() + mix.timerMinutes * 60000 : 0;
+}
+const minuteLabel = minutes => `${minutes} minute${minutes === 1 ? '' : 's'}`;
+function timerSummary({ timerMinutes, fadeSeconds = 5 }) {
+  if (!timerMinutes) return 'No timer';
+  const fade = fadeSeconds >= 60 ? minuteLabel(fadeSeconds / 60) : `${fadeSeconds} second${fadeSeconds === 1 ? '' : 's'}`;
+  return `${minuteLabel(timerMinutes)} timer · ${fadeSeconds ? `${fade} fade` : 'No fade'}`;
+}
+function setTimerDuration(minutes) {
+  mix.timerMinutes = minutes; editingCustomDuration = false;
+  restartSleepTimer(); scheduleTimer(); sync(); void checkTimer();
+  status(minutes ? `Timer set for ${minuteLabel(minutes)}${playing ? '.' : ', starting when you press play.'}` : 'Sleep timer off.');
+}
+$('#timer').onchange = event => {
+  if (event.target.value !== 'custom') { setTimerDuration(Number(event.target.value)); return; }
+  editingCustomDuration = true;
+  $('#timer-minutes').value = mix.timerMinutes || '';
+  syncTimerControls(); $('#timer-minutes').focus();
+};
+$('#custom-timer').onsubmit = event => {
+  event.preventDefault();
+  setTimerDuration($('#timer-minutes').valueAsNumber);
+  // A custom duration equal to a preset returns to the preset control.
+  if ($('#custom-timer').hidden) $('#timer').focus();
+};
+$('#timer-fade').onchange = event => {
+  mix.fadeSeconds = Number(event.target.value);
   scheduleTimer(); sync();
-  status(minutes ? `Timer set for ${minutes} minutes${playing ? '.' : ', starting when you press play.'}` : 'Sleep timer off.');
 };
 async function checkTimer() {
   if (!deadline || busy) return;
@@ -348,7 +390,7 @@ async function checkTimer() {
   if (!seconds) { await pause(); status('Sleep timer finished. Rest well.'); }
 }
 setInterval(checkTimer, 1000); document.addEventListener('visibilitychange', checkTimer);
-$('#reset').onclick = async () => { if (busy) return; await pause(true); mix = normalize(); $('#timer').value = '0'; sync(); feedback.success('Mix cleared. A little space to start again.'); };
+$('#reset').onclick = async () => { if (busy) return; await pause(true); mix = normalize(); editingCustomDuration = false; sync(); feedback.success('Mix cleared. A little space to start again.'); };
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.querySelector('.close').onclick = () => { if (!dialog.dataset.busy) dialog.close(); };
   dialog.addEventListener('cancel', event => { if (dialog.dataset.busy) event.preventDefault(); });
@@ -462,24 +504,29 @@ $('#confirm-remove-sound').onclick = async () => {
     $('#confirm-remove-sound').disabled = !$('#remove-references-field').hidden && !$('#remove-references').checked;
   }
 };
-const openMixer = () => { $('#dialog-status').textContent = ''; $('#mixer-dialog').showModal(); };
+const openMixer = () => {
+  editingCustomDuration = false;
+  $('#timer-minutes').value = mix.timerMinutes || '';
+  syncTimerControls();
+  $('#dialog-status').textContent = ''; $('#mixer-dialog').showModal();
+};
 function openSave() {
   if (!mix.enabled.length) { status('Choose sounds before saving a mix.'); return; }
   $('#save-status').textContent = '';
-  $('#save-summary').textContent = `${mix.enabled.length} sound${mix.enabled.length === 1 ? '' : 's'}${mix.timerMinutes ? ` · ${mix.timerMinutes} minute timer` : ''} · Saved on this device`;
+  $('#save-summary').textContent = `${mix.enabled.length} sound${mix.enabled.length === 1 ? '' : 's'}${mix.timerMinutes ? ` · ${timerSummary(mix)}` : ''} · Saved on this device`;
   $('#mixer-dialog').close(); $('#save-dialog').showModal(); $('#mix-name').focus();
 }
 $('#open-mixer').onclick = openMixer;
 $('#save-current').onclick = openSave; $('#open-save').onclick = openSave;
 function loadMix(rawMix, name, { restartTimer = true } = {}) {
   mix = normalize(rawMix);
-  if (restartTimer) deadline = playing && mix.timerMinutes ? Date.now() + mix.timerMinutes * 60000 : 0;
+  if (restartTimer) { restartSleepTimer(); scheduleTimer(); }
   sync(); void checkTimer(); announceMix('Loaded', name); void updateAudio();
 }
 for (const preset of PRESETS) {
   const button = document.createElement('button'); button.className = 'preset'; button.textContent = preset.name;
   const note = document.createElement('small'); note.textContent = preset.note; button.append(note);
-  button.onclick = () => loadMix({ ...presetMix(preset.levels), master: mix.master, binauralBeat: mix.binauralBeat, timerMinutes: mix.timerMinutes }, preset.name, { restartTimer: false });
+  button.onclick = () => loadMix({ ...presetMix(preset.levels), master: mix.master, binauralBeat: mix.binauralBeat, timerMinutes: mix.timerMinutes, fadeSeconds: mix.fadeSeconds }, preset.name, { restartTimer: false });
   $('#presets').append(button);
 }
 function renderSaved() {
@@ -620,7 +667,7 @@ function previewRestore(recipe, files, save) {
   $('#restore-collection').hidden = true; $('#restore-title').textContent = 'Restore a mix';
   $('#restore-preview').hidden = false;
   $('#restore-name').textContent = recipe.name;
-  $('#restore-summary').textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${recipe.mix.timerMinutes ? `${recipe.mix.timerMinutes} minute timer` : 'No timer'}`;
+  $('#restore-summary').textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${timerSummary(recipe.mix)}`;
   $('#restore-sounds').replaceChildren(...recipe.mix.enabled.map(id => {
     const item = document.createElement('li'), sound = recipe.sounds.find(sound => sound.id === id) || SOUNDS.find(sound => sound.id === id);
     const pan = recipe.mix.pans?.[id];
@@ -646,7 +693,7 @@ function previewCollection(collection, files) {
     const input = document.createElement('input'); input.type = 'checkbox'; input.value = String(index); input.checked = true;
     const text = document.createElement('span'), name = document.createElement('strong'), summary = document.createElement('small');
     name.textContent = recipe.name;
-    summary.textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${recipe.mix.timerMinutes ? `${recipe.mix.timerMinutes} minute timer` : 'No timer'}`;
+    summary.textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${timerSummary(recipe.mix)}`;
     const sounds = document.createElement('small');
     sounds.textContent = recipe.mix.enabled.map(id => (recipe.sounds.find(sound => sound.id === id) || SOUNDS.find(sound => sound.id === id)).name).join(', ') || 'Empty mix';
     text.append(name, summary, sounds); label.append(input, text); return label;
