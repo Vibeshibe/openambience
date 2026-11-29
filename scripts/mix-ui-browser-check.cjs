@@ -11,8 +11,9 @@ async function dialogFits(page, selector) {
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, `${selector} within viewport`);
   for (const button of await dialog.locator('button:visible').all()) {
     await button.scrollIntoViewIfNeeded();
-    const rect = await button.boundingBox(); assert.ok(rect.width >= 44 && rect.height >= 44, `${selector} touch target`);
-    assert.ok(rect.y >= box.y && rect.y + rect.height <= box.y + box.height + 1, `${selector} button reachable`);
+    const rect = await button.boundingBox(), currentBox = await dialog.boundingBox();
+    assert.ok(rect.width >= 44 && rect.height >= 44, `${selector} touch target`);
+    assert.ok(rect.y >= currentBox.y && rect.y + rect.height <= currentBox.y + currentBox.height + 1, `${selector} button reachable`);
   }
   await dialog.evaluate(el => { el.scrollTop = 0; });
 }

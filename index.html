@@ -76,7 +76,12 @@
       <div class="mix-library-actions"><button id="save-current" class="primary">Save current mix</button><button id="import-mix" class="quiet">Import mix ZIP</button><button id="download-all-mixes" class="quiet" aria-describedby="mixes-transfer-help">Download all mixes</button></div>
       <p id="mixes-transfer-help" class="hint">One ZIP backs up all saved mixes and their recordings. Save your current mix first to include it. Import accepts individual mixes or a full backup.</p>
       <p id="mixes-transfer-status" class="dialog-status" role="status"></p>
+      <div id="saved-filters" class="saved-filters" hidden>
+        <label class="search"><span class="sr-only">Search saved mixes</span><input id="saved-search" type="search" placeholder="Search saved mixes"></label>
+        <label class="restore-save"><input id="favourites-only" type="checkbox">Favourites only</label>
+      </div>
       <div id="saved-mixes" class="saved-grid"></div>
+      <p id="no-mix-matches" class="empty" role="status" hidden></p>
       <p id="no-mixes" class="empty">A mix worth coming back to? Save it from the player below.</p>
       <h2>A place to start</h2><div id="presets" class="presets"></div>
     </section>
@@ -182,6 +187,14 @@
     <div class="section-heading"><h3>Your recordings</h3><button id="refresh-storage" class="quiet">Refresh</button></div>
     <div id="storage-recordings"></div><p id="storage-empty" class="hint" hidden>No uploaded recordings yet. Add sounds from the library or drop audio files into the app.</p>
     <p id="storage-status" class="dialog-status" role="status"></p>
+  </dialog>
+  <dialog id="rename-recording-dialog" class="mix-dialog" aria-labelledby="rename-recording-title">
+    <div class="dialog-heading"><h2 id="rename-recording-title">Rename recording</h2><button class="close quiet" aria-label="Close recording rename">✕</button></div>
+    <form id="rename-recording-form">
+      <label class="field" for="recording-name">Recording name<input id="recording-name" maxlength="60" required autocomplete="off"></label>
+      <div class="dialog-actions"><button type="button" class="quiet" data-close-dialog>Cancel</button><button type="submit" class="primary">Save name</button></div>
+    </form>
+    <p id="rename-recording-status" class="dialog-status" role="status"></p>
   </dialog>
   <dialog id="remove-sound-dialog" class="mix-dialog" aria-labelledby="remove-sound-title" aria-describedby="remove-sound-description">
     <div class="dialog-heading"><h2 id="remove-sound-title">Remove recording?</h2><button class="close quiet" aria-label="Close sound removal">✕</button></div>

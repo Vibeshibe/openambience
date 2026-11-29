@@ -30,6 +30,25 @@ export const listSounds = db => libraryAction(db, 'readonly', store => store.get
 export const putSound = (db, sound) => libraryAction(db, 'readwrite', store => store.put(sound));
 export const deleteSound = (db, id) => libraryAction(db, 'readwrite', store => store.delete(id));
 
+// Read the latest metadata in the write transaction to preserve other edits
+// and avoid recreating a recording deleted in another tab.
+export function updateRecording(db, id, changes) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('sounds', 'readwrite'), store = tx.objectStore('sounds');
+    const request = store.get(id);
+    let recording, failure;
+    tx.oncomplete = () => resolve(recording);
+    tx.onabort = () => reject(failure || tx.error || new Error('Could not update the recording.'));
+    request.onsuccess = () => {
+      try {
+        if (request.result?.kind !== 'custom') throw new Error('This recording is no longer on this device. Reload the library and try again.');
+        recording = { ...request.result, ...changes };
+        store.put(recording);
+      } catch (error) { failure = error; tx.abort(); }
+    };
+  });
+}
+
 export function readLibraryState(db) {
   return new Promise((resolve, reject) => {
     const request = db.transaction('state').objectStore('state').get('current');

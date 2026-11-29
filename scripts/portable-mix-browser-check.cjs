@@ -145,10 +145,60 @@ async function completeRestore(page) {
     assert.equal(restored.state.saved.length, 3);
     console.log('Fresh-profile restore, legacy migration, transaction rollback, metadata preservation, and duplicate reuse passed.');
 
+    // Rename a referenced recording, including a failed write, and then find
+    // its saved mixes by the new name. Duplicate mix names can be favourited independently.
+    await target.getByRole('button', { name: 'Rename Personal rain', exact: true }).click();
+    await target.locator('#recording-name').fill('Rain from the porch');
+    await target.evaluate(() => {
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'sounds') throw new DOMException('Simulated rename failure', 'QuotaExceededError');
+        return window.__restorePut.apply(this, args);
+      };
+    });
+    await target.locator('#rename-recording-form button[type="submit"]').click();
+    await target.waitForFunction(() => document.querySelector('#rename-recording-status').textContent.includes('Simulated rename failure'));
+    assert.equal((await snapshot(target)).sounds.find(sound => sound.id === imported.id).name, 'Personal rain');
+    await target.evaluate(() => { IDBObjectStore.prototype.put = window.__restorePut; });
+    await target.locator('#rename-recording-form button[type="submit"]').click();
+    await target.waitForSelector('#rename-recording-dialog', { state: 'hidden' });
+    restored = await snapshot(target);
+    const renamed = restored.sounds.find(sound => sound.id === imported.id);
+    assert.equal(renamed.name, 'Rain from the porch');
+    assert.equal(renamed.hash, imported.hash);
+    assert.ok(restored.state.saved[2].mix.enabled.includes(imported.id));
+
+    await target.locator('#mixes-tab').click();
+    await target.getByRole('searchbox', { name: 'Search saved mixes' }).fill('rain from the PORCH');
+    assert.equal(await target.locator('.saved-item:visible').count(), 2);
+    await target.getByRole('button', { name: 'Favourite Personal weather', exact: true }).last().click();
+    await target.getByRole('checkbox', { name: 'Favourites only' }).check();
+    assert.equal(await target.locator('.saved-item:visible').count(), 1);
+    assert.equal(await target.locator('.saved-item:visible .saved-favourite').getAttribute('aria-pressed'), 'true');
+    assert.equal(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const backup = target.waitForEvent('download');
+    await target.locator('#download-all-mixes').click();
+    const backupBytes = await fs.readFile(await (await backup).path());
+    const archiveContext = await browser.newContext(), archivePage = await archiveContext.newPage();
+    await ready(archivePage);
+    await archivePage.locator('#mixes-tab').click(); await archivePage.locator('#import-mix').click();
+    await archivePage.locator('#mix-zip').setInputFiles({ name: 'all.zip', mimeType: 'application/zip', buffer: backupBytes });
+    await archivePage.waitForSelector('#restore-collection-list label');
+    await archivePage.locator('#select-no-mixes').click();
+    await archivePage.locator('#restore-collection-list input').last().check();
+    await archivePage.locator('#restore-selected-mixes').click();
+    await archivePage.waitForSelector('#restore-dialog', { state: 'hidden' });
+    const selected = await snapshot(archivePage);
+    assert.equal(selected.state.saved.length, 1);
+    assert.equal(selected.state.saved[0].favourite, true);
+    assert.equal(selected.sounds.find(sound => sound.kind === 'custom').name, renamed.name);
+    await archiveContext.close();
+    console.log('Recording rename, failed rename rollback, search, favourites, and selective backup restore passed.');
+
     await target.waitForFunction(() => document.querySelector('#offline').textContent.includes('Library ready offline'), { timeout: 60000 });
     await target.reload(); await target.waitForSelector('.sound-card:visible');
     assert.equal(await target.locator('#play').getAttribute('aria-label'), 'Play mix');
     assert.equal((await snapshot(target)).state.mix.timerMinutes, 30);
+    assert.equal((await snapshot(target)).state.saved[2].favourite, true);
     await targetContext.setOffline(true); await target.reload(); await target.waitForSelector('.sound-card:visible');
     await target.locator('#play').click();
     await target.waitForFunction(() => document.querySelector('#play').getAttribute('aria-label') === 'Pause mix');

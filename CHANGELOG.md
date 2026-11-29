@@ -4,6 +4,8 @@ App releases use [Semantic Versioning](docs/versioning.md). Research checkpoints
 
 ## Unreleased
 
+- Rename uploaded recordings without breaking their existing mixes. Search saved mixes by mix or sound name, mark favourites, and restore favourite marks from all-mix ZIP backups.
+
 - Add custom sleep timers from 1 minute to 12 hours and adjustable fades, including no fade. Preserve these settings when saving and sharing a mix.
 
 - Add stereo placement and a centre reset to selected sound layers, including radio. Preserve binaural routing and carry stereo settings through saved mixes and version 2 links and ZIPs.

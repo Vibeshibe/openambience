@@ -25,13 +25,13 @@ Compatible fixes ship as 1.0.x patches. New controls and capabilities belong in 
 
 ### Proposed 1.1 — Personal mixer controls
 
-- [ ] Add a left/centre/right stereo pan control per ordinary sound layer, with an easy reset to centre. Preserve the separate left/right binaural tones and their headphone behaviour.
-- [ ] Offer custom sleep durations and an adjustable fade-out duration, keeping the existing quick presets.
+- [x] On `dev`, add a stereo pan control per ordinary sound layer and a centre reset. Preserve separate left/right binaural tones.
+- [x] On `dev`, offer custom sleep durations and adjustable fades alongside the existing quick presets.
 - [ ] Consider temporary per-layer mute and solo controls for balancing a mix without removing its selected layers; define how these temporary actions interact with saving and sharing.
-- [ ] Carry new persistent settings through saved mixes and portable exports using an explicitly versioned format. Continue importing existing version 1 links/ZIPs and preserve their existing playback defaults.
+- [x] On `dev`, carry stereo and timer settings through saved mixes and version 2 exports, with version 1 import compatibility.
 - [ ] Keep new controls reachable by keyboard and screen reader and usable on narrow mobile screens.
 
-Recommended first implementation: stereo placement. Keep the first feature release small enough that the new audio routing and export compatibility can be reviewed together.
+The stereo and timer changes are ready for review together. Verify keyboard, screen reader and physical mobile behaviour before release.
 
 ### Proposed 1.2 — Optional sound packs and offline downloads
 
@@ -45,8 +45,9 @@ Selective offline caching needs a different readiness model from today's all-lib
 
 ### Proposed 1.3 — Mix organization and recovery
 
-- [ ] Add saved-mix search, favourites and useful sorting; consider tags or collections once the basic list needs them.
-- [ ] Allow uploaded recordings to be renamed without changing their IDs or breaking saved mixes.
+- [x] On `dev`, add saved mix search, favourites and a favourites filter.
+- [ ] Consider sorting, tags or collections as saved libraries grow.
+- [x] On `dev`, allow uploaded recordings to be renamed while preserving their IDs and saved mix references.
 - [ ] Offer one ZIP for a selected subset of mixes, with a preview of the referenced recordings and stations.
 - [ ] Design an optional full-library backup that also includes unused uploaded recordings, unused station entries and the current unsaved mix. Keep its scope distinct from today's saved-mix backup.
 - [ ] Make repeated mix imports easier to manage through explicit keep/skip/rename choices in the preview; never silently replace a named mix.

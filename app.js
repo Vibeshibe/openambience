@@ -3,7 +3,7 @@ import { CATEGORIES, FILTER_CATEGORIES, CUSTOM_CATEGORIES, categoryOf, matchesCa
 import { normalizeRadioUrl } from './js/radio.js';
 import { AudioEngine } from './js/audio.js';
 import { MixMediaSession } from './js/media-session.js';
-import { openLibrary, listSounds, putSound, readLibraryState, commitLibraryState, removeSoundAndReferences } from './js/storage.js';
+import { openLibrary, listSounds, putSound, updateRecording, readLibraryState, commitLibraryState, removeSoundAndReferences } from './js/storage.js';
 import { makeRecipe, mixLink, recipeFromHash, exportMixZip, exportMixesZip, importMixArchive, prepareRestore, prepareCollectionRestore } from './js/portable-mix.js';
 import { createFeedback } from './js/feedback.js';
 import { classifyFiles, installFileDrop } from './js/file-import.js';
@@ -66,7 +66,7 @@ async function updateAudio() {
   } catch (error) { await pause(); status(error.message); }
   finally { audioUpdating = false; }
 }
-function sync() {
+function sync({ save = true } = {}) {
   if (!mix.enabled.length && playing) { void pause(true); return; }
   if (!mix.enabled.length) sessionStarted = false;
   mediaSession.sync(sessionStarted ? mix.enabled.map(id => catalog.find(sound => sound.id === id)?.name).filter(Boolean) : [],
@@ -112,7 +112,7 @@ function sync() {
   $('#active-names').textContent = mix.enabled.map(id => catalog.find(sound => sound.id === id)?.name).join(' · ') || 'Choose sounds from the library first.';
   $('#sound-total').textContent = catalog.filter(sound => !sound.legacy || mix.enabled.includes(sound.id)).length;
   $('#mix-total').textContent = saved.length;
-  filterSounds(); renderRadioStates(); persist();
+  filterSounds(); renderRadioStates(); if (save) persist();
 }
 function filterSounds() {
   const query = $('#search').value.trim().toLowerCase();
@@ -233,11 +233,16 @@ function renderSounds() {
       select.value = categoryOf(sound);
       select.onchange = async () => {
         select.disabled = true;
-        try { const updated = { ...sound, category: select.value }; await putSound(db, updated); Object.assign(sound, updated); renderSounds(); sync(); status('Recording category saved on this device.'); }
+        try { await editRecording(sound, { category: select.value }); status('Recording category saved on this device.'); }
         catch { select.value = categoryOf(sound); status('Could not save the category. Please try again.'); }
         finally { select.disabled = false; }
       };
       label.append(select); card.append(label);
+      const rename = document.createElement('button'); rename.type = 'button'; rename.className = 'text-button rename-recording';
+      rename.textContent = 'Rename'; rename.setAttribute('aria-label', `Rename ${sound.name}`);
+      rename.setAttribute('aria-haspopup', 'dialog'); rename.setAttribute('aria-controls', 'rename-recording-dialog');
+      rename.onclick = () => openRecordingRename(sound);
+      card.append(rename);
     }
     if (sound.kind === 'custom' || sound.kind === 'radio') {
       const remove = document.createElement('button'); remove.className = 'remove-sound'; remove.textContent = sound.kind === 'radio' ? 'Remove station' : 'Remove recording';
@@ -247,6 +252,38 @@ function renderSounds() {
     $('#sounds').append(card);
   }
 }
+async function editRecording(sound, changes) {
+  const updated = await updateRecording(db, sound.id, changes);
+  const current = catalog.find(item => item.id === sound.id);
+  if (!current) return;
+  Object.assign(current, updated);
+  renderSounds(); renderSaved(); sync({ save: false });
+}
+let recordingToRename;
+function openRecordingRename(sound) {
+  recordingToRename = sound;
+  $('#recording-name').value = sound.name;
+  $('#rename-recording-status').textContent = '';
+  $('#rename-recording-dialog').showModal();
+  $('#recording-name').select();
+}
+$('#rename-recording-form').onsubmit = async event => {
+  event.preventDefault();
+  const sound = recordingToRename, name = $('#recording-name').value.trim();
+  const dialog = $('#rename-recording-dialog'), message = $('#rename-recording-status');
+  if (!name) { message.textContent = 'Enter a recording name.'; return; }
+  if (!sound || !db || dialog.dataset.busy) return;
+  const submit = event.submitter || event.target.querySelector('[type="submit"]');
+  dialog.dataset.busy = 'true'; submit.disabled = true;
+  try {
+    await editRecording(sound, { name });
+    dialog.close();
+    const card = $(`[data-sound="${CSS.escape(sound.id)}"]`);
+    (card && !card.hidden ? card.querySelector('.rename-recording') : $('#search')).focus({ preventScroll: true });
+    announceMix('Renamed recording to', name);
+  } catch (error) { message.textContent = error.message || 'Could not save the recording name. Please try again.'; }
+  finally { delete dialog.dataset.busy; submit.disabled = false; }
+};
 for (const name of FILTER_CATEGORIES) {
   const label = document.createElement('label'); label.className = 'category-option';
   const input = document.createElement('input'); input.type = 'checkbox'; input.name = 'category'; input.value = name; input.setAttribute('aria-label', name);
@@ -535,10 +572,24 @@ function renderSaved() {
   $('#download-all-mixes').title = !db ? 'Reload with local storage enabled before downloading your saved mixes.' : !saved.length ? 'Save a mix to include it in a download.' : 'Download every saved mix and its recordings in one ZIP';
   saved.forEach((item, index) => {
     const group = document.createElement('article'); group.className = 'saved-item';
+    const title = document.createElement('div'); title.className = 'saved-heading';
     const heading = document.createElement('h3');
     const button = document.createElement('button'); button.className = 'load-mix'; button.textContent = item.name; button.title = `Load ${item.name}`;
     const load = () => loadMix(item.mix, item.name);
     button.onclick = load; heading.append(button);
+    const favourite = document.createElement('button'); favourite.type = 'button'; favourite.className = 'saved-favourite quiet';
+    favourite.setAttribute('aria-label', `Favourite ${item.name}`);
+    const updateFavourite = () => {
+      favourite.textContent = item.favourite ? '★' : '☆';
+      favourite.setAttribute('aria-pressed', String(item.favourite === true));
+      favourite.title = item.favourite ? 'Remove from favourites' : 'Add to favourites';
+    };
+    favourite.onclick = () => {
+      if (item.favourite) delete item.favourite; else item.favourite = true;
+      updateFavourite(); persist(); filterSaved();
+      if (group.hidden) $('#favourites-only').focus();
+    };
+    updateFavourite(); title.append(heading, favourite);
     const description = document.createElement('p'); description.className = 'saved-description';
     description.textContent = item.mix.enabled.map(id => catalog.find(sound => sound.id === id)?.name).filter(Boolean).join(' · ') || 'No sounds selected';
     const meta = document.createElement('p'); meta.className = 'saved-meta';
@@ -550,10 +601,27 @@ function renderSaved() {
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     more.onclick = () => openSaved(item);
     actions.append(loadButton, share, more); group.dataset.index = index;
-    group.append(heading, description, meta, actions);
+    group.append(title, description, meta, actions);
     $('#saved-mixes').append(group);
   });
+  filterSaved();
 }
+function filterSaved() {
+  const search = $('#saved-search').value.trim().toLocaleLowerCase(), favouritesOnly = $('#favourites-only').checked;
+  let visible = 0;
+  for (const card of $('#saved-mixes').children) {
+    const item = saved[Number(card.dataset.index)];
+    const sounds = card.querySelector('.saved-description').textContent;
+    card.hidden = (favouritesOnly && !item.favourite) || !`${item.name} ${sounds}`.toLocaleLowerCase().includes(search);
+    if (!card.hidden) visible++;
+  }
+  $('#saved-filters').hidden = !saved.length;
+  const empty = $('#no-mix-matches');
+  empty.hidden = !saved.length || visible > 0;
+  empty.textContent = empty.hidden ? '' : search ? 'No saved mixes match your search.' : 'No favourite mixes yet.';
+}
+$('#saved-search').oninput = filterSaved;
+$('#favourites-only').onchange = filterSaved;
 let managedMix, pendingConfirmation;
 function openSaved(item) {
   managedMix = item; $('#saved-name').value = item.name; $('#saved-status').textContent = '';
@@ -561,7 +629,7 @@ function openSaved(item) {
 }
 function focusSaved(item) {
   const index = saved.indexOf(item);
-  ($(`#saved-mixes [data-index="${index}"] .saved-more`) || $('#save-current')).focus({ preventScroll: true });
+  ($(`#saved-mixes [data-index="${index}"]:not([hidden]) .saved-more`) || (saved.length ? $('#saved-search') : $('#save-current'))).focus({ preventScroll: true });
 }
 $('#rename-form').onsubmit = event => {
   event.preventDefault(); const name = $('#saved-name').value.trim();
@@ -588,7 +656,7 @@ function confirmSaved(action) {
   pendingConfirmation = () => {
     if (deleting) saved.splice(saved.indexOf(item), 1); else item.mix = normalize(mix);
     renderSaved(); sync();
-    if (deleting) ($('#saved-mixes .load-mix') || $('#save-current')).focus({ preventScroll: true }); else focusSaved(item);
+    if (deleting) ($('#saved-mixes .saved-item:not([hidden]) .load-mix') || (saved.length ? $('#saved-search') : $('#save-current'))).focus({ preventScroll: true }); else focusSaved(item);
     announceMix(deleting ? 'Deleted' : 'Updated', item.name);
   };
   $('#saved-dialog').close(); $('#confirm-dialog').showModal();
@@ -693,7 +761,7 @@ function previewCollection(collection, files) {
     const input = document.createElement('input'); input.type = 'checkbox'; input.value = String(index); input.checked = true;
     const text = document.createElement('span'), name = document.createElement('strong'), summary = document.createElement('small');
     name.textContent = recipe.name;
-    summary.textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${timerSummary(recipe.mix)}`;
+    summary.textContent = `${recipe.mix.enabled.length} sounds · Volume ${recipe.mix.master}% · ${timerSummary(recipe.mix)}${collection.favourites?.includes(index) ? ' · Favourite' : ''}`;
     const sounds = document.createElement('small');
     sounds.textContent = recipe.mix.enabled.map(id => (recipe.sounds.find(sound => sound.id === id) || SOUNDS.find(sound => sound.id === id)).name).join(', ') || 'Empty mix';
     text.append(name, summary, sounds); label.append(input, text); return label;

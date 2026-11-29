@@ -50,7 +50,8 @@ export function readStore(storage, catalog = SOUNDS) {
       mix: normalizeMix(raw?.mix, catalog),
       saved: (Array.isArray(raw?.saved) ? raw.saved : []).slice(0, 20)
         .filter(item => item && typeof item.name === 'string' && item.name.trim())
-        .map(item => ({ name: item.name.trim().slice(0, 40), mix: normalizeMix(item.mix, catalog) })),
+        .map(item => ({ name: item.name.trim().slice(0, 40), mix: normalizeMix(item.mix, catalog),
+          ...(item.favourite === true && { favourite: true }) })),
     };
   } catch { return { mix: normalizeMix(), saved: [] }; }
 }

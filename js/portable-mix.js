@@ -148,17 +148,24 @@ export function validateCollection(raw) {
   if (!Array.isArray(raw.mixes) || !raw.mixes.length || raw.mixes.length > 20) throw new Error('A mixes download must contain 1 to 20 saved mixes.');
   const mixes = raw.mixes.map(recipe => validateRecipe(recipe, { allowEmpty: true }));
   if (mixes.some(recipe => recipe.schemaVersion > raw.schemaVersion)) throw new Error('The collection contains a newer mix version.');
+  const favourites = raw.schemaVersion === 2 && raw.favourites !== undefined ? raw.favourites : [];
+  if (!Array.isArray(favourites) || favourites.length > mixes.length || new Set(favourites).size !== favourites.length
+    || favourites.some(index => !Number.isInteger(index) || index < 0 || index >= mixes.length)) {
+    throw new Error('Invalid favourite mix list.');
+  }
   const recordings = new Set(), stations = new Set();
   for (const recipe of mixes) for (const sound of recipe.sounds) {
     if (sound.kind === 'custom') recordings.add(sound.hash); else stations.add(sound.url);
   }
   if (recordings.size > 30 || stations.size > 20) throw new Error('These mixes exceed the library limits of 30 recordings or 20 stations.');
-  return { format: 'openambience-mixes', schemaVersion: raw.schemaVersion, mixes };
+  return { format: 'openambience-mixes', schemaVersion: raw.schemaVersion, mixes, ...(favourites.length && { favourites: [...favourites] }) };
 }
 
 export async function exportMixesZip(saved, catalog) {
   const mixes = saved.map(item => makeRecipe(item.name, item.mix, catalog, { allowEmpty: true }));
-  const collection = validateCollection({ format: 'openambience-mixes', schemaVersion: Math.max(1, ...mixes.map(recipe => recipe.schemaVersion)), mixes });
+  const favourites = saved.flatMap((item, index) => item.favourite === true ? [index] : []);
+  const schemaVersion = favourites.length || mixes.some(recipe => recipe.schemaVersion === 2) ? 2 : 1;
+  const collection = validateCollection({ format: 'openambience-mixes', schemaVersion, mixes, favourites });
   const entries = [{ name: 'mixes.json', blob: new Blob([JSON.stringify(collection, null, 2)], { type: 'application/json' }) }];
   const included = new Map();
   for (const recipe of collection.mixes) for (const sound of recipe.sounds.filter(item => item.kind === 'custom')) {
@@ -235,7 +242,8 @@ export async function prepareCollectionRestore(collection, indices, files, catal
   for (const index of [...indices].sort((a, b) => a - b)) {
     const recipe = collection.mixes[index];
     const prepared = await prepareRestore(recipe, files, [...catalog, ...additions], inspectAudio, { allowEmpty: true, checkedAudio });
-    additions.push(...prepared.additions); mixes.push({ name: recipe.name, mix: prepared.mix });
+    additions.push(...prepared.additions);
+    mixes.push({ name: recipe.name, mix: prepared.mix, ...(collection.favourites?.includes(index) && { favourite: true }) });
   }
   return { additions, mixes };
 }
