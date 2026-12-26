@@ -11,7 +11,7 @@ docker run -d --name openambience --restart unless-stopped \
   -p 127.0.0.1:8080:8080 ghcr.io/vibeshibe/openambience:latest
 ```
 
-Open http://localhost:8080. Use `latest` for the current main build, `1.1.0` for this release, `1.1` for updates within this minor line, or `dev` for development builds.
+Open http://localhost:8080. Use `latest` for the current main build, `1.1.1` for this release, `1.1` for updates within this minor line, or `dev` for development builds.
 
 ## Compose
 
@@ -65,7 +65,7 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 Use those same two `-f` arguments for subsequent Compose commands managing the local build. The image needs no Node installation or application build step. Only explicitly selected application assets enter the image; source-control data, local environment files, scripts, and tests are excluded.
 
-With a container running, patched Node.js (24.22.3 or a newer 24.x patch recommended; Node 22 requires 22.23.5+) can verify its packaged assets and HTTP behavior:
+With a container running, use Node.js 24.24.0 or a newer 24.x patch to verify its packaged assets and HTTP behavior. Node 22.24.0 and newer 22.x patches are also supported.
 
 ```sh
 node scripts/container-check.js http://127.0.0.1:8080/
