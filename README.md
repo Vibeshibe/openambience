@@ -51,7 +51,7 @@ OpenAmbience is an independent project inspired by the experience of layering so
 
 ## Run locally
 
-Use **Node.js 24.22.3 or a newer 24.x patch**; `.node-version` records the default. The package also accepts patched Node 22 (22.23.5+) and Node 26 (26.13.1+) or newer majors. CI covers the latest supported 22.x and 24.x patches. No package installation, build step, API keys, or backend is required.
+Use **Node.js 24.24.0 or a newer 24.x patch**. `.node-version` records the default. The package also accepts patched Node 22 (22.24.0+) and Node 26 (26.15.1+) or newer majors. CI covers the latest supported 22.x and 24.x patches. No package installation, build step, API keys, or backend is required.
 
 ```sh
 cd openambience
@@ -64,7 +64,7 @@ An alternative is `python3 -m http.server 8080 --bind 127.0.0.1` from this direc
 
 ## Docker deployment
 
-Prebuilt images are published to `ghcr.io/vibeshibe/openambience` for Linux amd64 and arm64. Use `latest` for the current main build, `1.1.0` for this release, `1.1` for updates within this minor line, or `dev` for development builds.
+Prebuilt images are published to `ghcr.io/vibeshibe/openambience` for Linux amd64 and arm64. Use `latest` for the current main build, `1.1.1` for this release, `1.1` for updates within this minor line, or `dev` for development builds.
 
 ```sh
 docker run -d --name openambience --restart unless-stopped \

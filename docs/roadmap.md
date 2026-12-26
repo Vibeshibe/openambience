@@ -1,6 +1,6 @@
 # Roadmap
 
-Current stable release: **1.1.0** (2026-11-29). Proposed milestones are ordered by user value and dependencies. Version targets and scope can change with feedback.
+Current stable release: **1.1.1** (2026-12-26). Proposed milestones are ordered by user value and dependencies. Version targets and scope can change with feedback.
 
 ## Post-1.0 priorities
 

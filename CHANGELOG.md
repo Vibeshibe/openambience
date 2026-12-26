@@ -4,6 +4,11 @@ App releases use [Semantic Versioning](docs/versioning.md). Research checkpoints
 
 ## Unreleased
 
+## 1.1.1 — 2026-12-26
+
+- Raise the development and CI Node.js minimums to the December security releases and pin local development to Node 24.24.0.
+- Refresh the service-worker cache for the patch release.
+
 ## 1.1.0 — 2026-11-29
 
 - Rename uploaded recordings without breaking their existing mixes. Search saved mixes by mix or sound name, mark favourites, and restore favourite marks from all-mix ZIP backups.
